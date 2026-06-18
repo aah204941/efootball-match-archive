@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>eFootball Match Archive</title>
+<style>
+body{margin:0;background:#0f172a;color:white;font-family:Arial,sans-serif}
+.hero{height:260px;background:#1e293b;background-size:cover;background-position:center;display:flex;align-items:end;padding:30px}
+.hero h1{font-size:38px;margin:0;text-shadow:2px 2px 8px #000}
+main{width:90%;max-width:1100px;margin:25px auto}
+.card{background:#1e293b;padding:20px;margin-bottom:20px;border-radius:14px}
+h2{border-left:6px solid #22c55e;padding-left:10px}
+input,textarea,select,button{width:100%;padding:10px;margin:6px 0;border:0;border-radius:8px;box-sizing:border-box}
+textarea{min-height:70px}
+button{background:#22c55e;font-weight:bold;cursor:pointer}
+.scoreBox{display:grid;grid-template-columns:1fr 70px 40px 70px 1fr;gap:8px;align-items:center}
+.scoreBox span{text-align:center;font-weight:bold}
+.match{background:#334155;padding:15px;margin-top:15px;border-radius:10px}
+.score{font-size:24px;color:#22c55e;font-weight:bold}
+.detail{background:#0f172a;padding:10px;border-radius:8px;margin-top:10px}
+.rank{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
+.delete{background:#ef4444;color:white}
+@media(max-width:800px){.scoreBox,.rank{grid-template-columns:1fr}}
+</style>
+</head>
+
+<body>
+
+<header id="hero" class="hero">
+  <div>
+    <h1>eFootball Match Archive</h1>
+    <p>月別・得点王・アシスト王・カード管理</p>
+  </div>
+</header>
+
+<main>
+
+<section class="card">
+  <h2>トップ画像</h2>
+  <input type="file" id="topImage" accept="image/*">
+  <button onclick="setTopImage()">画像を設定</button>
+</section>
+
+<section class="card">
+  <h2>試合結果入力</h2>
+
+  <input type="date" id="date">
+  <input type="month" id="month">
+
+  <div class="scoreBox">
+    <input id="myTeam" placeholder="自分のチーム">
+    <input id="myScore" type="number" placeholder="点">
+    <span>VS</span>
+    <input id="enemyScore" type="number" placeholder="点">
+    <input id="enemyTeam" placeholder="相手チーム">
+  </div>
+
+  <input id="possession" placeholder="保持率 例：55-45">
+
+  <textarea id="scorers" placeholder="得点者 例：メッシ, エムバペ, メッシ"></textarea>
+  <textarea id="assists" placeholder="アシスト 例：ネイマール, メッシ"></textarea>
+  <textarea id="yellow" placeholder="イエローカード 例：ラモス, カンテ"></textarea>
+  <textarea id="red" placeholder="レッドカード 例：なし"></textarea>
+  <textarea id="starting" placeholder="スタメン"></textarea>
+  <textarea id="subs" placeholder="交代選手"></textarea>
+
+  <button onclick="addMatch()">登録</button>
+</section>
+
+<section class="card">
+  <h2>月別管理</h2>
+  <select id="monthFilter" onchange="showMatches()">
+    <option value="all">全ての月</option>
+  </select>
+  <div id="matchList"></div>
+</section>
+
+<section class="rank">
+  <div class="card"><h2>得点王</h2><ol id="goalRanking"></ol></div>
+  <div class="card"><h2>アシスト王</h2><ol id="assistRanking"></ol></div>
+  <div class="card"><h2>イエロー</h2><ol id="yellowRanking"></ol></div>
+  <div class="card"><h2>レッド</h2><ol id="redRanking"></ol></div>
+</section>
+
+<section class="card">
+  <h2>データ管理</h2>
+  <button class="delete" onclick="clearData()">全データ削除</button>
+</section>
+
+</main>
+
+<script>
+let matches = JSON.parse(localStorage.getItem("matches")) || [];
+
+function save(){
+  localStorage.setItem("matches", JSON.stringify(matches));
+}
+
+function arr(id){
+  return document.getElementById(id).value
+    .split(",")
+    .map(v => v.trim())
+    .filter(v => v !== "" && v !== "なし");
+}
+
+function addMatch(){
+  let match = {
+    date: document.getElementById("date").value,
+    month: document.getElementById("month").value,
+    myTeam: document.getElementById("myTeam").value,
+    myScore: Number(document.getElementById("myScore").value),
+    enemyTeam: document.getElementById("enemyTeam").value,
+    enemyScore: Number(document.getElementById("enemyScore").value),
+    possession: document.getElementById("possession").value,
+    scorers: arr("scorers"),
+    assists: arr("assists"),
+    yellow: arr("yellow"),
+    red: arr("red"),
+    starting: document.getElementById("starting").value,
+    subs: document.getElementById("subs").value
+  };
+
+  if(match.date === "" || match.month === ""){
+    alert("日付と月を入れて");
+    return;
+  }
+
+  matches.push(match);
+  save();
+  update();
+  alert("登録した");
+}
+
+function showMatches(){
+  let list = document.getElementById("matchList");
+  let filter = document.getElementById("monthFilter").value;
+  list.innerHTML = "";
+
+  matches.forEach((m,i)=>{
+    if(filter !== "all" && m.month !== filter)return;
+
+    list.innerHTML += `
+      <div class="match">
+        <p>${m.date}</p>
+        <div class="score">
+          ${m.myTeam} ${m.myScore} - ${m.enemyScore} ${m.enemyTeam}
+        </div>
+        <div class="detail">
+          <p>保持率：${m.possession || "未入力"}</p>
+          <p>得点者：${m.scorers.join(", ") || "なし"}</p>
+          <p>アシスト：${m.assists.join(", ") || "なし"}</p>
+          <p>イエロー：${m.yellow.join(", ") || "なし"}</p>
+          <p>レッド：${m.red.join(", ") || "なし"}</p>
+          <p>スタメン：${m.starting || "未入力"}</p>
+          <p>交代選手：${m.subs || "未入力"}</p>
+        </div>
+        <button class="delete" onclick="deleteMatch(${i})">削除</button>
+      </div>
+    `;
+  });
+}
+
+function ranking(type){
+  let data = {};
+  matches.forEach(m=>{
+    m[type].forEach(name=>{
+      data[name] = (data[name] || 0) + 1;
+    });
+  });
+  return Object.entries(data).sort((a,b)=>b[1]-a[1]);
+}
+
+function drawRanking(id,data){
+  let area = document.getElementById(id);
+  area.innerHTML = "";
+  data.forEach(d=>{
+    area.innerHTML += `<li>${d[0]}：${d[1]}</li>`;
+  });
+}
+
+function showRankings(){
+  drawRanking("goalRanking", ranking("scorers"));
+  drawRanking("assistRanking", ranking("assists"));
+  drawRanking("yellowRanking", ranking("yellow"));
+  drawRanking("redRanking", ranking("red"));
+}
+
+function updateMonthFilter(){
+  let filter = document.getElementById("monthFilter");
+  let current = filter.value;
+  let months = [...new Set(matches.map(m=>m.month))];
+
+  filter.innerHTML = `<option value="all">全ての月</option>`;
+
+  months.forEach(month=>{
+    filter.innerHTML += `<option value="${month}">${month}</option>`;
+  });
+
+  filter.value = current || "all";
+}
+
+function deleteMatch(index){
+  if(!confirm("削除する？"))return;
+  matches.splice(index,1);
+  save();
+  update();
+}
+
+function clearData(){
+  if(!confirm("全部消す？"))return;
+  matches = [];
+  save();
+  update();
+}
+
+function setTopImage(){
+  let file = document.getElementById("topImage").files[0];
+  if(!file)return;
+
+  let reader = new FileReader();
+  reader.onload = function(e){
+    localStorage.setItem("topImage", e.target.result);
+    loadTopImage();
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadTopImage(){
+  let img = localStorage.getItem("topImage");
+  if(img){
+    document.getElementById("hero").style.backgroundImage =
+      `linear-gradient(rgba(0,0,0,0.3),rgba(0,0,0,0.75)), url(${img})`;
+  }
+}
+
+function update(){
+  updateMonthFilter();
+  showMatches();
+  showRankings();
+}
+
+loadTopImage();
+update();
+</script>
+
+</body>
+</html>
